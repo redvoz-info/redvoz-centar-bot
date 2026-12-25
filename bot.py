@@ -27,21 +27,62 @@ STATUS_HEADERS = {
     "bus": "🚌 ЗАМЕНА:",
     "change": "⚠️ ИЗМЕНЕНИЕ:",
 }
+ALERT_STATUS_HEADERS = {
+    **STATUS_HEADERS,
+    "station_closed": "🚫 СТАНЦИЯ ЗАКРЫТА:",
+    "station_open": "✅ СТАНЦИЯ ОТКРЫТА:",
+}
 STATUS_ORDER = ("cancel", "bus", "delay", "change")
 
-SECTION_KEYWORDS = (
+KEY_STATION_KEYWORDS = (
     "beograd centar",
+    "beograd centr",
+    "beogradu centr",
     "београд центар",
+    "београд центр",
+    "београду центр",
     "prokop",
     "прокоп",
     "vukov spomenik",
+    "vukovog spomenik",
+    "vukovom spomenik",
+    "vukovim spomenik",
     "вуков споменик",
+    "вуковог споменик",
+    "вуковом споменик",
+    "вуковим споменик",
+)
+SECTION_KEYWORDS = KEY_STATION_KEYWORDS + (
     "karađorđev park",
     "karadjordjev park",
     "карађорђев парк",
     "pančevački most",
     "pancevacki most",
     "панчевачки мост",
+)
+STATION_INFRA_KEYWORDS = (
+    "eskalator",
+    "ескалатор",
+    "pokretn",
+    "покретн",
+    "lift",
+    "лифт",
+    "zatvoren",
+    "затворен",
+    "zatvaranj",
+    "затварањ",
+    "otvoren",
+    "отворен",
+    "otvaranj",
+    "отварањ",
+    "prijem i otpremu",
+    "пријем и отпрему",
+    "ulaz i izlaz",
+    "улаз и излаз",
+    "ulazak i izlazak",
+    "улазак и излазак",
+    "bez zaustavljanja",
+    "без заустављања",
 )
 BG_VOZ_KEYWORDS = ("bg:voz", "bg voz", "бг:воз", "бг воз")
 
@@ -299,21 +340,49 @@ News:
 
 
 def _classify_section_alert(serbian_text: str) -> dict:
-    prompt = f"""Check if this Srbijavoz news reports a track/station disruption, closure, repair, power outage, or system-wide BG:VOZ alert that directly affects train movement on the section [Beograd centar — Vukov spomenik].
+    prompt = f"""Check if this Srbijavoz news reports:
+1) closure, reopening, or infrastructure failure/malfunction (e.g., escalators / pokretne stepenice, elevators / liftovi, entrances/exits, platforms, power outage) at stations "Vukov spomenik" (Вуков споменик) or "Beograd Centar" / "Prokop" (Београд Центар / Прокоп) — EVEN IF there are no train numbers and even if trains still pass through without stopping or run normally; OR
+2) a track/station disruption, repair, power outage, or system-wide BG:VOZ alert that directly affects train movement on the section [Beograd centar — Vukov spomenik].
 
 RULES:
-- Return affects_section=false if the news is ONLY about specific trains NOT on the Beograd centar — Vukov spomenik BG:VOZ route (e.g., InterCity/Regio trains to Niš, Novi Sad, Subotica, Valjevo, Bar departing from Beograd centar), ticket offices, promotions, or other routes.
-- Return affects_section=true ONLY if traffic on [Beograd centar — Vukov spomenik] itself is suspended, disrupted, repaired, bus-replaced, or restored (including system-wide BG:VOZ suspension/restoration without train numbers).
-- Determine status from body content, NOT headline: "cancel" (traffic suspended/cancelled), "delay", "bus", "change".
-- If affects_section=true, provide "note": 1 ultra-short Russian phrase (max 10 words, plain text, no HTML/Markdown, do not retell the full news).
+- ALWAYS return affects_section=true if the news reports closure for passenger boarding/alighting, reopening, or infrastructure malfunction/failure (such as broken escalators or elevators) at Vukov spomenik or Beograd Centar (Prokop), even without train numbers.
+- Also return affects_section=true if train traffic on [Beograd centar — Vukov spomenik] itself is suspended, disrupted, repaired, bus-replaced, or restored (including system-wide BG:VOZ alerts without train numbers).
+- Return affects_section=false ONLY if the news is strictly about specific trains NOT on the Beograd centar — Vukov spomenik BG:VOZ route (e.g., InterCity/Regio trains to Niš, Novi Sad, Subotica, Valjevo, Bar departing from Beograd centar), ticket offices ("blagajne"), promotions, or unrelated routes/stations.
+- Determine status from ACTUAL BODY CONTENT, NOT the headline:
+  - "station_closed": Vukov spomenik or Beograd Centar (Prokop) is closed for passenger boarding/alighting (e.g., "zatvorena za prijem i otpremu putnika", trains pass without stopping).
+  - "station_open": Vukov spomenik or Beograd Centar (Prokop) is open/working again (e.g., "ponovo otvorena", "ponovo u funkciji", boarding/alighting resumed).
+  - "cancel": train traffic on the section is suspended/cancelled.
+  - "delay": train delays on the section.
+  - "bus": replaced by bus on the section.
+  - "change": infrastructure failure/malfunction (e.g., broken escalators/elevators) at Vukov spomenik or Beograd Centar (Prokop) when the station is NOT closed, or other traffic changes on the section.
+- If affects_section=true, provide "note": 1 ultra-short Russian phrase (max 12 words, plain text, no HTML/Markdown, do not repeat the status prefix, do not retell the full news).
 
 Return JSON ONLY:
-{{"affects_section": true, "status": "cancel|delay|bus|change", "note": "..."}}
+{{"affects_section": true, "status": "station_closed|station_open|cancel|delay|bus|change", "note": "..."}}
 
 News:
 {serbian_text}"""
 
     return _call_gemini_json(prompt)
+
+
+def _normalize_alert_status(raw_status: str) -> str:
+    status = str(raw_status or "change").strip().lower().replace("-", "_")
+    if status in ("station_reopened", "station_opened"):
+        return "station_open"
+    if status == "station_close":
+        return "station_closed"
+    return status
+
+
+def _format_section_alert(alert: dict) -> str:
+    if not alert.get("affects_section"):
+        return "SKIP"
+
+    status = _normalize_alert_status(alert.get("status", "change"))
+    header = ALERT_STATUS_HEADERS.get(status, ALERT_STATUS_HEADERS["change"])
+    note = str(alert.get("note", "")).strip()
+    return f"{header}\n{note}" if note else header
 
 
 def format_trains_message(
@@ -350,30 +419,43 @@ def format_trains_message(
 
 def filter_and_format(serbian_text: str, schedule_data: dict) -> str:
     matched_trains, has_other_train_refs = extract_matched_trains(serbian_text, schedule_data)
+    normalized_text = re.sub(r"[\s\-–—]+", " ", serbian_text.lower())
+    mentions_key_station = any(kw in normalized_text for kw in KEY_STATION_KEYWORDS)
+    mentions_section = mentions_key_station or any(
+        kw in normalized_text for kw in SECTION_KEYWORDS
+    )
+    mentions_bg_voz = any(kw in normalized_text for kw in BG_VOZ_KEYWORDS)
+    mentions_station_infra = any(kw in normalized_text for kw in STATION_INFRA_KEYWORDS)
 
     if matched_trains:
         train_statuses = _classify_matched_trains(serbian_text, matched_trains)
         print(f"Совпавшие поезда: {matched_trains} | статусы: {train_statuses}")
-        return format_trains_message(matched_trains, train_statuses, schedule_data)
+        trains_message = format_trains_message(matched_trains, train_statuses, schedule_data)
 
-    lower_text = serbian_text.lower()
-    mentions_section = any(kw in lower_text for kw in SECTION_KEYWORDS)
-    mentions_bg_voz = any(kw in lower_text for kw in BG_VOZ_KEYWORDS)
+        # Если новость с номерами поездов также касается закрытия, открытия или инфраструктуры ключевой станции
+        if mentions_key_station and mentions_station_infra:
+            alert = _classify_section_alert(serbian_text)
+            print(f"Проверка статуса станции (в новости с поездами): {alert}")
+            alert_message = _format_section_alert(alert)
+            if alert_message != "SKIP":
+                alert_status = _normalize_alert_status(alert.get("status", ""))
+                if alert_status in ("station_closed", "station_open"):
+                    if trains_message != "SKIP":
+                        return f"{alert_message}\n\n{trains_message}"
+                    return alert_message
+                if trains_message == "SKIP":
+                    return alert_message
 
-    # Без совпавших поездов вызываем Gemini только при упоминании станций участка или общем сбое BG:VOZ без номеров
+        return trains_message
+
+    # Без совпавших поездов вызываем Gemini при упоминании станций участка или общем сбое BG:VOZ без номеров
     if not mentions_section and not (mentions_bg_voz and not has_other_train_refs):
         print("Локальный пропуск (нет поездов из расписания и упоминаний участка)")
         return "SKIP"
 
     alert = _classify_section_alert(serbian_text)
     print(f"Проверка общей новости по участку: {alert}")
-    if not alert.get("affects_section"):
-        return "SKIP"
-
-    status = str(alert.get("status", "change")).strip().lower()
-    header = STATUS_HEADERS.get(status, STATUS_HEADERS["change"])
-    note = str(alert.get("note", "")).strip()
-    return f"{header}\n{note}" if note else header
+    return _format_section_alert(alert)
 
 
 def send_to_telegram(text: str) -> bool:
