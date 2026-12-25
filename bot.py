@@ -217,8 +217,102 @@ def get_latest_news():
 
 
 def normalize_route_ru(route: str) -> str:
-    # Приводим сербскую кириллицу в названии маршрута к привычному русскому виду
+    # Переводим названия станций из bg_voz.json на русский (кириллица и латиница)
+    station_translations = (
+        ("Барајево Центар", "Бараево Центр"),
+        ("Barajevo Centar", "Бараево Центр"),
+        ("Београд Центар", "Белград Центр"),
+        ("Beograd Centar", "Белград Центр"),
+        ("Лесковац Колубарски", "Лесковац Колубарский"),
+        ("Leskovac Kolubarski", "Лесковац Колубарский"),
+        ("Панчево Војловица", "Панчево Войловица"),
+        ("Pančevo Vojlovica", "Панчево Войловица"),
+        ("Pancevo Vojlovica", "Панчево Войловица"),
+        ("Панчево Главна", "Панчево Главная"),
+        ("Pančevo Glavna", "Панчево Главная"),
+        ("Pancevo Glavna", "Панчево Главная"),
+        ("Карађорђев парк", "Караджорджев парк"),
+        ("Karađorđev park", "Караджорджев парк"),
+        ("Karadjordjev park", "Караджорджев парк"),
+        ("Панчевачки мост", "Панчевацкий мост"),
+        ("Pančevački most", "Панчевацкий мост"),
+        ("Pancevacki most", "Панчевацкий мост"),
+        ("Вуков споменик", "Вуков споменик"),
+        ("Vukov spomenik", "Вуков споменик"),
+        ("Нови Београд", "Новый Белград"),
+        ("Novi Beograd", "Новый Белград"),
+        ("Велики Борак", "Велики Борак"),
+        ("Veliki Borak", "Велики Борак"),
+        ("Тошин бунар", "Тошин бунар"),
+        ("Tošin bunar", "Тошин бунар"),
+        ("Tosin bunar", "Тошин бунар"),
+        ("Крњача мост", "Крняча мост"),
+        ("Krnjača most", "Крняча мост"),
+        ("Krnjaca most", "Крняча мост"),
+        ("Земун Поље", "Земун Поле"),
+        ("Zemun Polje", "Земун Поле"),
+        ("Бела Река", "Бела Река"),
+        ("Bela Reka", "Бела Река"),
+        ("Степојевац", "Степоевац"),
+        ("Stepojevac", "Степоевац"),
+        ("Младеновац", "Младеновац"),
+        ("Mladenovac", "Младеновац"),
+        ("Лазаревац", "Лазаревац"),
+        ("Lazarevac", "Лазаревац"),
+        ("Батајница", "Батайница"),
+        ("Batajnica", "Батайница"),
+        ("Барајево", "Бараево"),
+        ("Barajevo", "Бараево"),
+        ("Камендин", "Камендин"),
+        ("Kamendin", "Камендин"),
+        ("Кнежевац", "Кнежевац"),
+        ("Kneževac", "Кнежевац"),
+        ("Knezevac", "Кнежевац"),
+        ("Раковица", "Раковица"),
+        ("Rakovica", "Раковица"),
+        ("Ресник", "Ресник"),
+        ("Resnik", "Ресник"),
+        ("Алтина", "Алтина"),
+        ("Altina", "Алтина"),
+        ("Вреоци", "Вреоци"),
+        ("Vreoci", "Вреоци"),
+        ("Кијево", "Киево"),
+        ("Kijevo", "Киево"),
+        ("Крњача", "Крняча"),
+        ("Krnjača", "Крняча"),
+        ("Krnjaca", "Крняча"),
+        ("Прокоп", "Прокоп"),
+        ("Prokop", "Прокоп"),
+        ("Земун", "Земун"),
+        ("Zemun", "Земун"),
+        ("Себеш", "Себеш"),
+        ("Sebeš", "Себеш"),
+        ("Sebes", "Себеш"),
+        ("Овча", "Овча"),
+        ("Ovča", "Овча"),
+        ("Ovca", "Овча"),
+    )
+
+    out = route or ""
+    for src, dst in station_translations:
+        out = re.sub(
+            rf"(?<!\w){re.escape(src)}(?!\w)",
+            dst,
+            out,
+            flags=re.IGNORECASE,
+        )
+
+    # Приводим оставшуюся сербскую кириллицу к привычному русскому виду
     replacements = (
+        ("Ње", "Не"), ("ње", "не"),
+        ("Ња", "Ня"), ("ња", "ня"),
+        ("Њу", "Ню"), ("њу", "ню"),
+        ("Ље", "Ле"), ("ље", "ле"),
+        ("Ља", "Ля"), ("ља", "ля"),
+        ("Љу", "Лю"), ("љу", "лю"),
+        ("Је", "Е"), ("је", "е"),
+        ("Ја", "Я"), ("ја", "я"),
+        ("Ју", "Ю"), ("ју", "ю"),
         ("Љ", "Ль"), ("љ", "ль"),
         ("Њ", "Нь"), ("њ", "нь"),
         ("Ђ", "Дж"), ("ђ", "дж"),
@@ -226,10 +320,66 @@ def normalize_route_ru(route: str) -> str:
         ("Џ", "Дж"), ("џ", "дж"),
         ("Ј", "Й"), ("ј", "й"),
     )
-    out = route or ""
     for src, dst in replacements:
         out = out.replace(src, dst)
     return out
+
+
+RUSSIAN_LANGUAGE_RULE = (
+    "ЯЗЫК ОТВЕТА — СТРОГО РУССКИЙ. Запрещено оставлять предложения на сербском, "
+    "сербскую латиницу или сербские буквы (ј, ћ, ђ, њ, љ, џ). Переводи на русский "
+    "всё: суть, причину и названия станций (Батайница, Овча, Ресник, Земун, "
+    "Белград Центр, Вуков споменик). Исключение — только слово SKIP (если новость "
+    "не касается участка) и аббревиатура БГ:ВОЗ / BG:VOZ."
+)
+
+SERBIAN_SPECIFIC_CHARS_RE = re.compile(r"[јћђњљџčćžšđ]", re.IGNORECASE)
+ALLOWED_BRANDS_RE = re.compile(
+    r"\b(?:bg\s*:\s*voz|bg\s+voz|бг\s*:\s*воз|бг\s+воз|srbija\s*voz|skip)\b",
+    re.IGNORECASE,
+)
+SERBIAN_WORDS_RE = re.compile(
+    r"\b(?:"
+    r"voz(?:a|ova|ovi|om|u)?|saobra[cć]aj(?:a|u|em)?|saobra[cć]a(?:ju)?|"
+    r"putnik(?:a|e|om)?|putnici|stanic(?:a|e|i|u|om)|"
+    r"otkazan(?:a|o|i|e)?|kasn(?:i|e|jenje)|ka[sš]njenj(?:e|a)|"
+    r"obave[sš]tava(?:mo)?|polaz(?:i|e|ak|ka)|"
+    r"izostaj(?:e|u)|zatvoren(?:a|o|i|e)?|otvoren(?:a|o|i|e)?|"
+    r"beograd(?:a|u)?|centar|ne[cć]e|prijem|otprem(?:a|u)|"
+    r"воз(?:а|ова|ови|ом|у)?|путник(?:а|е)|путници|станиц(?:а|е|и|у|ом)|"
+    r"отказан(?:а|о|и|е)?|касни|касне|"
+    r"обавештава(?:мо)?|полаз(?:и|е|ак|ка)|"
+    r"затворен(?:а|о|и|е)?|отворен(?:а|о|и|е)?|"
+    r"београд(?:а|у)?|центар|отпрем(?:а|у)"
+    r")\b",
+    re.IGNORECASE,
+)
+RUSSIAN_LETTER_RE = re.compile(r"[а-яё]", re.IGNORECASE)
+NON_RUSSIAN_LETTER_THRESHOLD = 0.15
+
+
+def looks_serbian(text: str) -> bool:
+    if not text or not text.strip():
+        return False
+
+    stripped = text.strip()
+    if stripped.upper().startswith("SKIP"):
+        return False
+
+    cleaned = ALLOWED_BRANDS_RE.sub(" ", stripped)
+
+    if SERBIAN_SPECIFIC_CHARS_RE.search(cleaned):
+        return True
+
+    if SERBIAN_WORDS_RE.search(cleaned):
+        return True
+
+    alpha_chars = [ch for ch in cleaned if ch.isalpha()]
+    if not alpha_chars:
+        return False
+
+    non_ru_count = sum(1 for ch in alpha_chars if not RUSSIAN_LETTER_RE.match(ch))
+    return (non_ru_count / len(alpha_chars)) > NON_RUSSIAN_LETTER_THRESHOLD
 
 
 def _strip_dates_and_times(text: str) -> str:
@@ -293,6 +443,43 @@ def _call_gemini_json(prompt: str) -> dict:
     raise last_error
 
 
+def _call_gemini_text(prompt: str) -> str:
+    last_error = None
+    for model_name in GEMINI_MODELS:
+        total_attempts = len(GEMINI_RETRY_DELAYS) + 1
+        for attempt in range(1, total_attempts + 1):
+            try:
+                res = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                )
+                raw_text = (res.text or "").strip()
+                if raw_text:
+                    return raw_text
+                raise ValueError(f"Пустой текстовый ответ модели {model_name}")
+            except Exception as exc:
+                last_error = exc
+                print(
+                    f"Gemini ошибка перевода ({model_name}, попытка {attempt}/{total_attempts}): {exc}"
+                )
+                if attempt <= len(GEMINI_RETRY_DELAYS):
+                    delay = GEMINI_RETRY_DELAYS[attempt - 1]
+                    print(f"Ждём {delay} сек перед повтором...")
+                    time.sleep(delay)
+        if model_name != GEMINI_MODELS[-1]:
+            print(f"Переключение с модели {model_name} на резервную...")
+
+    raise last_error
+
+
+def _translate_to_russian(text: str) -> str:
+    prompt = (
+        "Переведи этот текст строго на русский язык, сохранив формат, эмодзи, "
+        f"номера поездов и время:\n{text}"
+    )
+    return _call_gemini_text(prompt)
+
+
 def _classify_matched_trains(serbian_text: str, matched_trains: list[str]) -> dict[str, str]:
     trains_list = ", ".join(matched_trains)
     prompt = f"""Classify how this Srbijavoz news affects these specific trains on the rail section [Beograd centar — Vukov spomenik]: {trains_list}.
@@ -340,7 +527,9 @@ News:
 
 
 def _classify_section_alert(serbian_text: str) -> dict:
-    prompt = f"""Check if this Srbijavoz news reports:
+    prompt = f"""{RUSSIAN_LANGUAGE_RULE}
+
+Check if this Srbijavoz news reports:
 1) closure, reopening, or infrastructure failure/malfunction (e.g., escalators / pokretne stepenice, elevators / liftovi, entrances/exits, platforms, power outage) at stations "Vukov spomenik" (Вуков споменик) or "Beograd Centar" / "Prokop" (Београд Центар / Прокоп) — EVEN IF there are no train numbers and even if trains still pass through without stopping or run normally; OR
 2) a track/station disruption, repair, power outage, or system-wide BG:VOZ alert that directly affects train movement on the section [Beograd centar — Vukov spomenik].
 
@@ -355,13 +544,23 @@ RULES:
   - "delay": train delays on the section.
   - "bus": replaced by bus on the section.
   - "change": infrastructure failure/malfunction (e.g., broken escalators/elevators) at Vukov spomenik or Beograd Centar (Prokop) when the station is NOT closed, or other traffic changes on the section.
-- If affects_section=true, provide "note": 1 ultra-short Russian phrase (max 12 words, plain text, no HTML/Markdown, do not repeat the status prefix, do not retell the full news).
+- If affects_section=true, provide "note": 1 ultra-short phrase STRICTLY IN RUSSIAN (max 12 words, plain text, no HTML/Markdown, do not repeat the status prefix, do not retell the full news).
 
-Return JSON ONLY:
+Return JSON ONLY (JSON keys and "status" remain as specified; "note" MUST be strictly in Russian):
 {{"affects_section": true, "status": "station_closed|station_open|cancel|delay|bus|change", "note": "..."}}
 
+Примеры правильных ответов на русском:
+- Отмена движения:
+  {{"affects_section": true, "status": "cancel", "note": "Движение БГ:ВОЗ на участке Белград Центр — Вуков споменик приостановлено"}}
+- Закрытие станции:
+  {{"affects_section": true, "status": "station_closed", "note": "Станция Вуков споменик закрыта на вход и выход из-за поломки эскалаторов"}}
+- Новость не касается участка:
+  {{"affects_section": false, "status": "change", "note": "SKIP"}}
+
 News:
-{serbian_text}"""
+{serbian_text}
+
+{RUSSIAN_LANGUAGE_RULE}"""
 
     return _call_gemini_json(prompt)
 
@@ -417,6 +616,22 @@ def format_trains_message(
     return "\n\n".join(blocks)
 
 
+def _ensure_russian_result(result: str) -> str:
+    if not result or result.strip().upper().startswith("SKIP"):
+        return result
+
+    if not looks_serbian(result):
+        return result
+
+    print(f"Обнаружен сербский текст в ответе, запускаем повторный перевод: {result}")
+    translated = _translate_to_russian(result)
+    if not translated or looks_serbian(translated):
+        raise RuntimeError(
+            f"Текст остался на сербском после повторного перевода: {translated!r}"
+        )
+    return translated
+
+
 def filter_and_format(serbian_text: str, schedule_data: dict) -> str:
     matched_trains, has_other_train_refs = extract_matched_trains(serbian_text, schedule_data)
     normalized_text = re.sub(r"[\s\-–—]+", " ", serbian_text.lower())
@@ -441,12 +656,12 @@ def filter_and_format(serbian_text: str, schedule_data: dict) -> str:
                 alert_status = _normalize_alert_status(alert.get("status", ""))
                 if alert_status in ("station_closed", "station_open"):
                     if trains_message != "SKIP":
-                        return f"{alert_message}\n\n{trains_message}"
-                    return alert_message
+                        return _ensure_russian_result(f"{alert_message}\n\n{trains_message}")
+                    return _ensure_russian_result(alert_message)
                 if trains_message == "SKIP":
-                    return alert_message
+                    return _ensure_russian_result(alert_message)
 
-        return trains_message
+        return _ensure_russian_result(trains_message)
 
     # Без совпавших поездов вызываем Gemini при упоминании станций участка или общем сбое BG:VOZ без номеров
     if not mentions_section and not (mentions_bg_voz and not has_other_train_refs):
@@ -455,7 +670,7 @@ def filter_and_format(serbian_text: str, schedule_data: dict) -> str:
 
     alert = _classify_section_alert(serbian_text)
     print(f"Проверка общей новости по участку: {alert}")
-    return _format_section_alert(alert)
+    return _ensure_russian_result(_format_section_alert(alert))
 
 
 def send_to_telegram(text: str) -> bool:
